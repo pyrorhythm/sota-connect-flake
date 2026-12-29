@@ -11,6 +11,17 @@
         config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "sota-connect";
       };
       client = pkgs.callPackage ./package.nix { };
+      helper = enabled: (nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./module.nix
+          {
+            nixpkgs.pkgs = pkgs;
+            system.stateVersion = "26.05";
+            services.sota-connect.enable = enabled;
+          }
+        ];
+      }).config;
     in
     {
       packages.${system} = {
@@ -22,6 +33,18 @@
         program = nixpkgs.lib.getExe client;
         meta.description = client.meta.description;
       };
-      checks.${system}.package = client;
+      nixosModules.default = ./module.nix;
+      checks.${system} = {
+        package = client;
+        helper =
+          let
+            off = helper false;
+            on = helper true;
+          in
+          assert !(off.systemd.services ? sota-connect || off.users.groups ? sota-connect);
+          assert on.users.groups.sota-connect.members == [ ];
+          assert on.systemd.services.sota-connect.wantedBy == [ ];
+          on.systemd.units."sota-connect.service".unit;
+      };
     };
 }
