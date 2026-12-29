@@ -6,6 +6,7 @@ in
 {
   options.services.sota-connect = {
     enable = lib.mkEnableOption "the privileged Sota Connect VPN helper";
+    autoStart = lib.mkEnableOption "starting the helper at boot (not VPN auto-connect)";
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ./package.nix { };
@@ -21,9 +22,9 @@ in
 
   config = lib.mkIf cfg.enable {
     users.groups.sota-connect.members = cfg.users;
-    # No wantedBy: installing the unit must not bring up a second VPN.
     systemd.services.sota-connect = {
       description = "Sota Connect VPN helper";
+      wantedBy = lib.optional cfg.autoStart "multi-user.target";
       after = [ "network.target" ];
       serviceConfig = {
         ExecStart = "${cfg.package}/libexec/sota-connect/kittend"

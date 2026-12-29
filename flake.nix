@@ -11,14 +11,14 @@
         config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "sota-connect";
       };
       client = pkgs.callPackage ./package.nix { };
-      helper = enabled: (nixpkgs.lib.nixosSystem {
+      helper = settings: (nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
           ./module.nix
           {
             nixpkgs.pkgs = pkgs;
             system.stateVersion = "26.05";
-            services.sota-connect.enable = enabled;
+            services.sota-connect = settings;
           }
         ];
       }).config;
@@ -38,13 +38,20 @@
         package = client;
         helper =
           let
-            off = helper false;
-            on = helper true;
+            off = helper { };
+            manual = helper { enable = true; };
+            automatic = helper {
+              enable = true;
+              autoStart = true;
+              users = [ "alice" ];
+            };
           in
           assert !(off.systemd.services ? sota-connect || off.users.groups ? sota-connect);
-          assert on.users.groups.sota-connect.members == [ ];
-          assert on.systemd.services.sota-connect.wantedBy == [ ];
-          on.systemd.units."sota-connect.service".unit;
+          assert manual.users.groups.sota-connect.members == [ ];
+          assert manual.systemd.services.sota-connect.wantedBy == [ ];
+          assert automatic.users.groups.sota-connect.members == [ "alice" ];
+          assert automatic.systemd.services.sota-connect.wantedBy == [ "multi-user.target" ];
+          automatic.systemd.units."sota-connect.service".unit;
       };
     };
 }

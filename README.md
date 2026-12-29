@@ -26,9 +26,21 @@ runtime storage, not in flake inputs, derivations or command arguments.
 
 Import `sota-connect.nixosModules.default` and explicitly allow the unfree
 `sota-connect` package in the host package set. The module is off by default.
-`services.sota-connect.enable = true` installs a **manual-start** system unit
-and creates a group. Set `services.sota-connect.users` only for trusted users;
-log in again for new membership. Install the GUI separately in the user profile.
+Enable the helper and grant access only to trusted users. For example:
+
+```nix
+services.sota-connect = {
+  enable = true;
+  autoStart = true;
+  users = [ "alice" ];
+};
+```
+
+`autoStart` starts the helper at boot and can start it during activation.
+It does not launch the GUI or configure VPN auto-connect. Omit `autoStart`
+for manual startup with `sudo systemctl start sota-connect.service`.
+Install the GUI separately in the user profile. Log out of the desktop and
+back in after activation so the client inherits the new group membership.
 
 The helper runs as root. The upstream capability set allows TUN, routes,
 network sockets, DNS and state directory management. Per-application routing
